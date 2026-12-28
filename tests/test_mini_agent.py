@@ -2198,6 +2198,22 @@ class TestP0SecurityHardening(unittest.TestCase):
         self.assertIn("git push origin main", seen_q[0])
         self.assertIn("全部命中", seen_q[0])
 
+        # SSRF protection in examples/extensions/web.py blocks loopback, private, IPv6, and hex metadata IPs
+        import importlib.util as _ilu
+        web_path = Path(mini_agent.__file__).resolve().parent / "examples" / "extensions" / "web.py"
+        spec = _ilu.spec_from_file_location("test_web_ssrf_mod", web_path)
+        web_mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(web_mod)
+        for bad_url in (
+            "http://127.0.0.1:8770/api/state",
+            "http://localhost:11434/api/tags",
+            "http://192.168.1.1/",
+            "http://[::1]:8000/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://0xA9FEA9FE/latest/meta-data/",
+        ):
+            self.assertIsNotNone(web_mod._validate_http_url(bad_url), f"Expected SSRF block for {bad_url}")
+
 
 if __name__ == "__main__":
     unittest.main()

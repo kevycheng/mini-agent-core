@@ -11,7 +11,9 @@ Tools registered:
 from __future__ import annotations
 
 import html
+import ipaddress
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -112,21 +114,81 @@ def extract_html_text(raw_html: str) -> str:
     return parser.get_text()
 
 
+def _is_disallowed_ip(ip_str: str) -> bool:
+    """Return True if an IP literal is loopback, private, link-local, reserved, or multicast."""
+    try:
+        addr = ipaddress.ip_address(ip_str.strip("[]"))
+    except ValueError:
+        return True
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return bool(
+        addr.is_loopback
+        or addr.is_private
+        or addr.is_link_local
+        or addr.is_multicast
+        or addr.is_reserved
+        or addr.is_unspecified
+    )
+
+
 def _validate_http_url(url: str) -> str | None:
-    """Return an error string if the URL is invalid or disallowed, else None."""
+    """Return an error string if the URL is invalid or points to a local/private/metadata IP."""
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme.lower() not in ("http", "https"):
         return f"Error: Only http:// and https:// URLs are allowed (got '{parsed.scheme or 'none'}')."
-    host = (parsed.hostname or "").strip().lower()
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
     if not host:
         return "Error: URL must include a valid hostname."
-    if host in BLOCKED_HOSTS:
-        return f"Error: Access to metadata host '{host}' is blocked."
+    if (
+        host in BLOCKED_HOSTS
+        or host == "localhost"
+        or host.endswith(".localhost")
+        or host.endswith(".internal")
+        or host.endswith(".local")
+    ):
+        return f"Error: Access to local/metadata host '{host}' is blocked (SSRF protection)."
+    try:
+        port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    except ValueError:
+        return "Error: URL contains an invalid port."
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        # Fallback: if host itself is a disallowed IP literal (e.g. hex/decimal IPv4) reject clearly
+        if _is_disallowed_ip(host):
+            return f"Error: Access to private/local address '{host}' is blocked (SSRF protection)."
+        return f"Error: Could not resolve host '{host}': {exc}"
+    if not infos:
+        return f"Error: Could not resolve host '{host}'."
+    for _fam, _type, _proto, _canon, sockaddr in infos:
+        ip_str = str(sockaddr[0])
+        if _is_disallowed_ip(ip_str):
+            return (
+                f"Error: Access to private/loopback/link-local IP '{ip_str}' "
+                f"(host '{host}') is blocked (SSRF protection)."
+            )
     return None
 
 
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Re-validate every HTTP redirect target against SSRF rules."""
+
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        err = _validate_http_url(target)
+        if err is not None:
+            raise urllib.error.URLError(err)
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
 def _http_get_text(url: str, *, timeout: int = DEFAULT_TIMEOUT) -> tuple[str, str]:
-    """Fetch a URL with size cap and return (content_type, decoded_text)."""
+    """Fetch a URL with SSRF/redirect checks and size cap; return (content_type, decoded_text)."""
+    err = _validate_http_url(url)
+    if err is not None:
+        raise urllib.error.URLError(err)
     req = urllib.request.Request(
         url,
         headers={
@@ -135,7 +197,8 @@ def _http_get_text(url: str, *, timeout: int = DEFAULT_TIMEOUT) -> tuple[str, st
             "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
         },
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
+    with opener.open(req, timeout=timeout) as resp:
         ctype = (resp.headers.get("Content-Type") or "").lower()
         charset = resp.headers.get_content_charset() or "utf-8"
         raw = resp.read(MAX_DOWNLOAD_BYTES + 1)
