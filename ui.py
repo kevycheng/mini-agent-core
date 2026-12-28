@@ -37,6 +37,8 @@ SLASH_COMMANDS = [
     "/prompts",
     "/clear",
     "/help",
+    "/exit",
+    "/quit",
     "exit",
     "quit",
 ]

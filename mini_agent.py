@@ -1860,7 +1860,7 @@ def run_interactive(
 
         if not user_input:
             continue
-        if user_input.lower() in {"exit", "quit"}:
+        if user_input.lower() in {"exit", "quit", "/exit", "/quit"}:
             print("Bye!")
             break
         if user_input.lower() == "/help":
