@@ -80,8 +80,8 @@ mini-agent/
 │   │   ├── web.py         # Web search & URL fetch
 │   │   ├── browser.py     # Optional Playwright browser automation
 │   │   └── code_check.py  # Post-edit syntax/lint feedback hook
-│   └── agents/            # Optional sandbox profile templates (coder, reviewer, secretary)
-├── skills/                # Example lazy-loaded skill (iron-triangle)
+│   ├── agents/            # Optional sandbox profile templates (coder, reviewer, secretary)
+│   └── skills/            # Optional lazy-loaded skill templates (iron-triangle, requires subagent.py)
 ├── prompts/               # Reusable prompt templates (/daily, /review)
 └── tests/                 # Zero-network unit & security regression tests
 ```
