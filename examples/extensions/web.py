@@ -115,21 +115,14 @@ def extract_html_text(raw_html: str) -> str:
 
 
 def _is_disallowed_ip(ip_str: str) -> bool:
-    """Return True if an IP literal is loopback, private, link-local, reserved, or multicast."""
+    """Return True if an IP literal is not globally routable (blocks loopback, private, CGNAT/Tailscale, link-local, etc.)."""
     try:
         addr = ipaddress.ip_address(ip_str.strip("[]"))
     except ValueError:
         return True
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         addr = addr.ipv4_mapped
-    return bool(
-        addr.is_loopback
-        or addr.is_private
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-        or addr.is_unspecified
-    )
+    return not addr.is_global
 
 
 def _validate_http_url(url: str) -> str | None:

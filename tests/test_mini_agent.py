@@ -2211,6 +2211,8 @@ class TestP0SecurityHardening(unittest.TestCase):
             "http://[::1]:8000/",
             "http://169.254.169.254/latest/meta-data/",
             "http://0xA9FEA9FE/latest/meta-data/",
+            "http://100.64.0.1/",
+            "http://100.100.100.100/",
         ):
             self.assertIsNotNone(web_mod._validate_http_url(bad_url), f"Expected SSRF block for {bad_url}")
 
