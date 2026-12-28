@@ -183,7 +183,15 @@ def save_session(
     preview = ""
     for msg in messages:
         if msg.get("role") == "user":
-            content = str(msg.get("content") or "").strip()
+            raw_c = msg.get("content")
+            if isinstance(raw_c, list):
+                content = " ".join(
+                    str(p.get("text") or "").strip()
+                    for p in raw_c
+                    if isinstance(p, dict) and p.get("type") == "text"
+                ).strip()
+            else:
+                content = str(raw_c or "").strip()
             if content and not content.startswith("<previous_summary>"):
                 preview = content.replace("\n", " ")[:60]
                 break
