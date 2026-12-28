@@ -764,7 +764,7 @@ def check_command_safety(
                 )
             return (
                 f"Error: Command requires confirmation ({label}) in Safe mode "
-                "and cannot run in non-interactive mode (use --turbo to allow)."
+                "and cannot run without interactive approval or Turbo mode."
             )
         zh_desc = _YELLOW_COMMAND_LABELS_ZH.get(label, label)
         all_labels_zh = "、".join(
