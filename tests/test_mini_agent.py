@@ -2032,6 +2032,67 @@ class TestP0SecurityHardening(unittest.TestCase):
                 )
             self.assertEqual(env_path.read_text(encoding="utf-8"), "KEEP=1\n")
 
+    def test_relative_paths_and_bash_stay_inside_workspace_not_process_cwd(self) -> None:
+        import tools
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proc_cwd = Path(tmp) / "proc_cwd"
+            ws_dir = Path(tmp) / "ws_dir"
+            proc_cwd.mkdir()
+            ws_dir.mkdir()
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(proc_cwd)
+                roots = [ws_dir.resolve()]
+                # write relative path must land in ws_dir, NOT proc_cwd
+                w_res = tools.execute_tool(
+                    "write",
+                    {"path": "probe.txt", "content": "hello ws\n"},
+                    write_allowed_roots=roots,
+                    read_allowed_roots=roots,
+                )
+                self.assertIn("Successfully wrote", w_res)
+                self.assertTrue((ws_dir / "probe.txt").is_file())
+                self.assertFalse((proc_cwd / "probe.txt").exists())
+
+                # read / edit / glob / grep relative paths all target ws_dir
+                r_res = tools.execute_tool(
+                    "read", {"path": "probe.txt"}, write_allowed_roots=roots, read_allowed_roots=roots
+                )
+                self.assertIn("hello ws", r_res)
+
+                e_res = tools.execute_tool(
+                    "edit",
+                    {"path": "probe.txt", "old_text": "hello ws", "new_text": "updated ws"},
+                    write_allowed_roots=roots,
+                    read_allowed_roots=roots,
+                )
+                self.assertIn("Successfully edited", e_res)
+                self.assertIn("updated ws", (ws_dir / "probe.txt").read_text(encoding="utf-8"))
+
+                g_res = tools.execute_tool(
+                    "glob", {"pattern": "*.txt", "path": "."}, write_allowed_roots=roots, read_allowed_roots=roots
+                )
+                self.assertIn("probe.txt", g_res)
+
+                gr_res = tools.execute_tool(
+                    "grep", {"pattern": "updated ws", "path": "."}, write_allowed_roots=roots, read_allowed_roots=roots
+                )
+                self.assertIn("updated ws", gr_res)
+
+                # bash runs with cwd=ws_dir even though process cwd is proc_cwd
+                b_res = tools.execute_tool(
+                    "bash",
+                    {"command": "python -c \"import os; print(os.getcwd())\""},
+                    write_allowed_roots=roots,
+                    read_allowed_roots=roots,
+                    turbo_mode=True,
+                )
+                self.assertIn(str(ws_dir.resolve()), b_res)
+                self.assertNotIn(str(proc_cwd.resolve()), b_res)
+            finally:
+                os.chdir(old_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()

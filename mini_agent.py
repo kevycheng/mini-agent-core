@@ -1522,7 +1522,9 @@ def run_agent_turn(
                     "content": result,
                 }
             )
-            img_msg = extract_image_attachment(fn_name, fn_args, result)
+            img_msg = extract_image_attachment(
+                fn_name, fn_args, result, workspace_root=effective_ws
+            )
             if img_msg is not None:
                 pending_image_msgs.append(img_msg)
 

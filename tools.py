@@ -230,6 +230,17 @@ def is_high_risk_path(resolved: Path) -> bool:
     return False
 
 
+def resolve_workspace_path(
+    raw_path: str,
+    allowed_roots: list[Path] | None,
+) -> Path:
+    """Resolve `raw_path` relative to `allowed_roots[0]` (workspace root) when not absolute."""
+    p = Path(raw_path).expanduser()
+    if not p.is_absolute() and allowed_roots:
+        p = allowed_roots[0] / p
+    return p
+
+
 def check_workspace_path(
     raw_path: str,
     allowed_roots: list[Path] | None,
@@ -248,9 +259,7 @@ def check_workspace_path(
     """
     if allowed_roots is None or not allowed_roots:
         return None
-    p = Path(raw_path).expanduser()
-    if not p.is_absolute():
-        p = allowed_roots[0] / p
+    p = resolve_workspace_path(raw_path, allowed_roots)
     try:
         resolved = p.resolve()
     except OSError as exc:
@@ -371,7 +380,7 @@ def tool_read(
     )
     if jail_err is not None:
         return jail_err
-    file_path = Path(path)
+    file_path = resolve_workspace_path(path, allowed_roots)
     if not file_path.exists():
         return f"Error: File not found: {path}"
     if file_path.is_dir():
@@ -455,7 +464,7 @@ def tool_write(
     )
     if jail_err is not None:
         return jail_err
-    file_path = Path(path)
+    file_path = resolve_workspace_path(path, allowed_roots)
     if is_sensitive_path(file_path):
         return (
             f"Error: Access denied — '{path}' is protected as a sensitive "
@@ -500,7 +509,7 @@ def tool_edit(
     if jail_err is not None:
         return jail_err
 
-    file_path = Path(path)
+    file_path = resolve_workspace_path(path, allowed_roots)
     if not file_path.exists():
         return f"Error: File not found: {path}"
     if file_path.is_dir():
@@ -778,6 +787,7 @@ def tool_bash(
     ask_user_callback: Callable[[str, list[str]], str] | None = None,
     session_approved_commands: set[str] | None = None,
     enforce_default_guardrails: bool = True,
+    cwd: str | Path | None = None,
 ) -> str:
     """Execute a shell command with a hard timeout, guardrails, and head/tail truncation."""
     if not command or not command.strip():
@@ -807,6 +817,10 @@ def tool_bash(
         "stderr": subprocess.PIPE,
         "env": _sanitized_subprocess_env(),
     }
+    if cwd is not None:
+        cwd_path = Path(cwd).expanduser()
+        if cwd_path.is_dir():
+            popen_kwargs["cwd"] = str(cwd_path)
     if os.name != "nt":
         popen_kwargs["start_new_session"] = True
 
@@ -890,7 +904,7 @@ def tool_glob(
     if jail_err is not None:
         return jail_err
 
-    root = Path(path)
+    root = resolve_workspace_path(path, allowed_roots)
     if not root.exists():
         return f"Error: Path not found: {path}"
     if not root.is_dir():
@@ -957,7 +971,7 @@ def tool_grep(
     if jail_err is not None:
         return jail_err
 
-    target = Path(path)
+    target = resolve_workspace_path(path, allowed_roots)
     if not target.exists():
         return f"Error: Path not found: {path}"
     if target.is_file() and is_sensitive_path(target):
@@ -1358,6 +1372,7 @@ def execute_tool(
         "session_approved_commands",
         "turbo_mode",
         "enforce_default_guardrails",
+        "cwd",
     ):
         parsed_args.pop(_sec_key, None)
 
@@ -1392,6 +1407,9 @@ def execute_tool(
         parsed_args["turbo_mode"] = turbo_mode
         parsed_args["ask_user_callback"] = ask_user_callback
         parsed_args["session_approved_commands"] = session_approved_commands
+        bash_roots = write_allowed_roots or read_allowed_roots
+        if bash_roots:
+            parsed_args["cwd"] = str(bash_roots[0])
 
     try:
         return handler(**parsed_args)
@@ -1403,6 +1421,8 @@ def extract_image_attachment(
     tool_name: str,
     arguments: dict[str, Any] | str,
     result: str,
+    *,
+    workspace_root: Path | None = None,
 ) -> dict[str, Any] | None:
     """If a `read` tool call loaded an image, build a multimodal user message."""
     if tool_name != "read" or not result.startswith(IMAGE_RESULT_PREFIX):
@@ -1420,7 +1440,9 @@ def extract_image_attachment(
     if not raw_path or not isinstance(raw_path, str):
         return None
 
-    file_path = Path(raw_path)
+    file_path = resolve_workspace_path(
+        raw_path, [workspace_root] if workspace_root is not None else None
+    )
     mime = IMAGE_MIME_TYPES.get(file_path.suffix.lower())
     if mime is None or not file_path.is_file():
         return None
