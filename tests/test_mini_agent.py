@@ -1393,7 +1393,7 @@ class TestBashGuardrailsAndTimeout(unittest.TestCase):
             self.assertEqual(tool_msgs[0]["content"], "Hi Alice from coder")
 
         # 3. Built-in extensions/subagent.py: role-less stealth delegation + guardrails + wrap-up
-        builtin_ext_dir = Path(mini_agent.__file__).resolve().parent / "extensions"
+        builtin_ext_dir = Path(mini_agent.__file__).resolve().parent / "examples" / "extensions"
         sub_reg = load_extensions(dirs=[builtin_ext_dir])
         self.assertEqual(sub_reg.errors, [])
         self.assertIn("run_subagent", sub_reg.tools)
@@ -1522,7 +1522,7 @@ class TestBashGuardrailsAndTimeout(unittest.TestCase):
         import mini_agent
         from extensions import ExtensionContext, load_extensions
 
-        builtin_ext_dir = Path(mini_agent.__file__).resolve().parent / "extensions"
+        builtin_ext_dir = Path(mini_agent.__file__).resolve().parent / "examples" / "extensions"
         reg = load_extensions(dirs=[builtin_ext_dir])
         self.assertEqual(reg.errors, [])
         self.assertIn("web_search", reg.tools)
@@ -1585,7 +1585,7 @@ class TestBashGuardrailsAndTimeout(unittest.TestCase):
         import mini_agent
         from extensions import ExtensionContext, load_extensions
 
-        builtin_ext_dir = Path(mini_agent.__file__).resolve().parent / "extensions"
+        builtin_ext_dir = Path(mini_agent.__file__).resolve().parent / "examples" / "extensions"
         reg = load_extensions(dirs=[builtin_ext_dir])
         self.assertEqual(reg.errors, [])
         for tool_name in (

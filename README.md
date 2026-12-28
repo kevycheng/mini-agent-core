@@ -73,13 +73,14 @@ mini-agent/
 ├── resources.py           # Lazy-loaded SKILL.md & prompt templates
 ├── profiles.py            # JSON agent role profiles & path/tool sandboxing
 ├── ui.py                  # Minimal terminal rendering & spinner
-├── extensions/            # Optional pluggable extensions (delete any without breaking core)
-│   ├── subagent.py        # Isolated sub-agent delegation
-│   ├── bg_proc.py         # Managed background process lifecycle
-│   ├── web.py             # Web search & URL fetch
-│   ├── browser.py         # Optional Playwright browser automation
-│   └── code_check.py      # Post-edit syntax/lint feedback hook
-├── examples/agents/       # Optional sandbox profile templates (zero built-in roles by default)
+├── examples/              # Optional opt-in templates (zero extra tokens loaded by default)
+│   ├── extensions/        # Copy any .py into extensions/ to enable on demand:
+│   │   ├── subagent.py    # Isolated sub-agent delegation
+│   │   ├── bg_proc.py     # Managed background process lifecycle
+│   │   ├── web.py         # Web search & URL fetch
+│   │   ├── browser.py     # Optional Playwright browser automation
+│   │   └── code_check.py  # Post-edit syntax/lint feedback hook
+│   └── agents/            # Optional sandbox profile templates (coder, reviewer, secretary)
 ├── skills/                # Example lazy-loaded skill (iron-triangle)
 ├── prompts/               # Reusable prompt templates (/daily, /review)
 └── tests/                 # Zero-network unit & security regression tests
