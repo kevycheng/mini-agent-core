@@ -1839,6 +1839,7 @@ def run_interactive(
         + [f"/skill:{s.name}" for s in skills]
         + [f"/{name}" for name in templates]
     )
+    active_extensions = load_extensions(app_dir=get_app_dir())
     prompt_reader = PromptInput(
         history_path=sessions_dir / ".input_history",
         toolbar_provider=_toolbar,
@@ -2056,7 +2057,7 @@ def run_interactive(
                 stream_prefix="\nAgent> ",
                 steering_checker=_poll_steering_input,
                 ask_user_callback=_ask_user_cli if sys.stdin.isatty() else None,
-                extensions=load_extensions(app_dir=get_app_dir()),
+                extensions=active_extensions,
                 profile_name=profile.name,
                 agents_dir=agents_dir,
                 sessions_dir=sessions_dir,
@@ -2173,6 +2174,7 @@ def main(argv: list[str] | None = None) -> int:
             verbose=args.verbose,
             stream=stream_enabled,
             turbo_mode=args.turbo,
+            extensions=load_extensions(app_dir=get_app_dir()),
         )
         if not stream_enabled:
             print(output)

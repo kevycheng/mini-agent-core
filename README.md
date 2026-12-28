@@ -2,7 +2,7 @@
 
 A minimalist, token-efficient, security-hardened local AI agent engine in Python — built by **Kairos Vector** (the open-source core powering **Kairos Agent**), inspired by `pi-agent`.
 
-> **繁體中文簡介**：Mini-Agent Core 是一個極簡、不燒 Token、內建安全護欄的 Python 本地 AI Agent 核心引擎。零前端框架依賴，只要 `openai` 與 `python-dotenv` 就能運行；支援可插拔擴充（Extensions）、懶載入技能（Skills）、兩階段 Context 壓縮與子任務委派，適合作為開發任何專屬 AI Agent 的乾淨地基。
+> **繁體中文簡介**：Mini-Agent Core 是一個極簡、不燒 Token、內建安全護欄的 Python 本地 AI Agent 核心引擎。零前端框架依賴，只要精簡的 CLI 核心套件即可運行；支援可插拔擴充（Extensions）、懶載入技能（Skills）、兩階段 Context 壓縮與子任務委派，適合作為開發任何專屬 AI Agent 的乾淨地基。
 
 ---
 
@@ -77,7 +77,7 @@ mini-agent/
 │   ├── subagent.py        # Isolated sub-agent delegation
 │   ├── bg_proc.py         # Managed background process lifecycle
 │   ├── web.py             # Web search & URL fetch
-│   ├── browser.py         # Optional headless Playwright browser
+│   ├── browser.py         # Optional Playwright browser automation
 │   └── code_check.py      # Post-edit syntax/lint feedback hook
 ├── agents/                # Example role profiles (coder, reviewer, secretary)
 ├── skills/                # Example lazy-loaded skill (iron-triangle)
@@ -89,16 +89,17 @@ mini-agent/
 
 ## Writing a Custom Extension (20 Lines)
 
-Drop any `.py` file into `extensions/` implementing `register(registry)`:
+Drop any `.py` file into `extensions/` implementing `setup(api)`:
 
 ```python
 from extensions import ExtensionContext, ExtensionRegistry
 
-def register(registry: ExtensionRegistry) -> None:
-    def hello_tool(ctx: ExtensionContext, name: str = "world") -> str:
+def setup(api: ExtensionRegistry) -> None:
+    def hello_tool(args: dict, ctx: ExtensionContext) -> str:
+        name = str(args.get("name") or "world")
         return f"Hello, {name} from {ctx.workspace_root}!"
 
-    registry.register_tool(
+    api.register_tool(
         name="hello",
         description="Return a friendly greeting.",
         parameters={
