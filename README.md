@@ -45,8 +45,8 @@ mini-agent
 # Single-shot prompt
 mini-agent "Summarize the architecture of this repository"
 
-# Use a specific role profile
-mini-agent --agent reviewer "Review the latest git diff for bugs"
+# Optional: copy an example sandbox profile from examples/agents/ into agents/ to use --agent
+# mini-agent --agent reviewer "Review the latest git diff for bugs"
 
 # Enable Turbo mode (auto-approves routine yellow prompts, still confirms git push / recursive delete)
 mini-agent --turbo
@@ -79,7 +79,7 @@ mini-agent/
 │   ├── web.py             # Web search & URL fetch
 │   ├── browser.py         # Optional Playwright browser automation
 │   └── code_check.py      # Post-edit syntax/lint feedback hook
-├── agents/                # Example role profiles (coder, reviewer, secretary)
+├── examples/agents/       # Optional sandbox profile templates (zero built-in roles by default)
 ├── skills/                # Example lazy-loaded skill (iron-triangle)
 ├── prompts/               # Reusable prompt templates (/daily, /review)
 └── tests/                 # Zero-network unit & security regression tests
