@@ -351,11 +351,11 @@ def print_agents_table(profiles: dict[str, Any], active_name: str) -> None:
         show_header=True,
         header_style="bold magenta",
     )
-    table.add_column("Active", justify="center", no_wrap=True)
-    table.add_column("Name", style="yellow", no_wrap=True)
-    table.add_column("Model", style="cyan", no_wrap=True)
-    table.add_column("Tools", style="dim", no_wrap=True)
-    table.add_column("Description")
+    table.add_column("Active", justify="center", no_wrap=True, min_width=6)
+    table.add_column("Name", style="yellow", no_wrap=True, min_width=10)
+    table.add_column("Model", style="cyan", no_wrap=True, min_width=12)
+    table.add_column("Tools", style="dim", overflow="fold", max_width=36)
+    table.add_column("Description", overflow="fold")
 
     for name in sorted(profiles.keys()):
         prof = profiles[name]
