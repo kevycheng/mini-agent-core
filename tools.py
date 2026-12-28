@@ -184,6 +184,42 @@ def is_path_within_roots(target: Path, roots: list[Path]) -> bool:
     return False
 
 
+def _get_windows_documents_dir() -> Path | None:
+    """Resolve the real Windows Documents folder (handles OneDrive redirection)."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        import uuid
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [
+                ("Data1", ctypes.c_uint32),
+                ("Data2", ctypes.c_uint16),
+                ("Data3", ctypes.c_uint16),
+                ("Data4", ctypes.c_ubyte * 8),
+            ]
+
+        folder_id = uuid.UUID("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}")
+        guid = _GUID(
+            folder_id.time_low,
+            folder_id.time_mid,
+            folder_id.time_hi_version,
+            (ctypes.c_ubyte * 8)(*folder_id.bytes[8:]),
+        )
+        ptr = ctypes.c_wchar_p()
+        hr = ctypes.windll.shell32.SHGetKnownFolderPath(
+            ctypes.byref(guid), 0, None, ctypes.byref(ptr)
+        )
+        if hr == 0 and ptr.value:
+            val = Path(ptr.value)
+            ctypes.windll.ole32.CoTaskMemFree(ptr)
+            return val
+    except Exception:
+        pass
+    return None
+
+
 def is_high_risk_path(resolved: Path) -> bool:
     """Return True if `resolved` falls inside a protected OS or user credential directory."""
     try:
@@ -198,13 +234,24 @@ def is_high_risk_path(resolved: Path) -> bool:
         home / ".gnupg",
         home / ".kube",
         home / ".docker",
+        home / ".config" / "git",
         home / "Documents" / "PowerShell",
         home / "Documents" / "WindowsPowerShell",
     ]
+    win_docs = _get_windows_documents_dir()
+    if win_docs is not None:
+        cred_dirs.extend(
+            [
+                win_docs / "PowerShell",
+                win_docs / "WindowsPowerShell",
+            ]
+        )
     if is_path_within_roots(target, cred_dirs):
         return True
-    if target.name.lower() in {
+    low_name = target.name.lower()
+    if low_name.endswith("_profile.ps1") or low_name in {
         ".git-credentials",
+        ".gitconfig",
         ".netrc",
         "_netrc",
         ".bashrc",
@@ -212,7 +259,6 @@ def is_high_risk_path(resolved: Path) -> bool:
         ".profile",
         ".bash_profile",
         "profile.ps1",
-        "microsoft.powershell_profile.ps1",
     }:
         return True
 

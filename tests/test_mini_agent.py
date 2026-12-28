@@ -2157,15 +2157,25 @@ class TestP0SecurityHardening(unittest.TestCase):
         self.assertNotIn("AKIAIOSFODNN7EXAMPLE", redacted)
         self.assertNotIn("github_pat_1234567890abcdefghij", redacted)
 
-        # #6: .git-credentials / .netrc / PowerShell profile protected + git clean -f asks in Turbo
+        # #6: .git-credentials / .gitconfig / .config/git / .netrc / *_profile.ps1 protected + git clean -f asks in Turbo
         self.assertTrue(tools.is_sensitive_path(Path.home() / ".git-credentials"))
         self.assertTrue(tools.is_sensitive_path(Path.home() / ".netrc"))
+        self.assertTrue(tools.is_high_risk_path(Path.home() / ".gitconfig"))
+        self.assertTrue(tools.is_high_risk_path(Path.home() / ".config" / "git" / "config"))
         self.assertTrue(tools.is_high_risk_path(Path.home() / ".docker" / "config.json"))
         self.assertTrue(
             tools.is_high_risk_path(
-                Path.home() / "Documents" / "PowerShell" / "Microsoft.PowerShell_profile.ps1"
+                Path.home() / "Documents" / "PowerShell" / "Microsoft.VSCode_profile.ps1"
             )
         )
+        self.assertTrue(
+            tools.is_high_risk_path(
+                Path.home() / "Documents" / "PowerShell" / "Microsoft.PowerShellISE_profile.ps1"
+            )
+        )
+        win_docs = tools._get_windows_documents_dir()
+        if win_docs is not None:
+            self.assertTrue(tools.is_high_risk_path(win_docs / "PowerShell" / "custom.ps1"))
         self.assertIn("git clean -f", tools.TURBO_ASK_COMMAND_LABELS)
         asked: list[str] = []
         err = tools.check_command_safety(
