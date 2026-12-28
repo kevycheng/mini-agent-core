@@ -1,0 +1,19 @@
+# Local secrets & runtime state
+.env
+providers.json
+sessions/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.tmp

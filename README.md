@@ -1,0 +1,125 @@
+# Mini-Agent Core
+
+A minimalist, token-efficient, security-hardened local AI agent engine in Python — built by **Kairos Vector** (the open-source core powering **Kairos Agent**), inspired by `pi-agent`.
+
+> **繁體中文簡介**：Mini-Agent Core 是一個極簡、不燒 Token、內建安全護欄的 Python 本地 AI Agent 核心引擎。零前端框架依賴，只要 `openai` 與 `python-dotenv` 就能運行；支援可插拔擴充（Extensions）、懶載入技能（Skills）、兩階段 Context 壓縮與子任務委派，適合作為開發任何專屬 AI Agent 的乾淨地基。
+
+---
+
+## Design Principles
+
+1. **Minimalist Core, Zero Bloat**: Only 8 small Python modules power the entire agent loop, tool execution, compaction, sessions, profiles, and plugin loader. No LangChain, no heavy frameworks, no hidden background daemons.
+2. **Token-Efficient by Default**:
+   - **Lazy-loaded Skills (`SKILL.md`)**: Only skill names and 1-line descriptions enter the system prompt; full instructions are read on demand.
+   - **Two-Stage Context Compaction**: Stage 1 prunes stale tool outputs for free; Stage 2 summarizes older turns with hard input/output token caps and failure cooldowns.
+   - **Loop Guard**: Automatically detects repeated identical tool calls (amnesia loops) and wraps up cleanly instead of burning tokens.
+3. **Security Hardened**:
+   - **Red / Yellow / Green Command Guardrails**: Dangerous commands are hard-blocked; irreversible commands (`git push`, recursive delete) require explicit confirmation even in `--turbo` mode.
+   - **Single Source of Truth for Secrets**: API keys live exclusively in `.env` (with atomic writes and `chmod 0600` / Windows `icacls` tightening). `providers.json` never stores plaintext keys.
+   - **Subprocess Env Stripping**: All API keys, tokens, secrets, and `LLM_PROVIDER_KEY_*` variables are stripped before spawning `bash` or background processes.
+4. **Pluggable Everything**: Every non-core capability (`subagent`, `bg_proc`, `web`, `browser`, `code_check`) lives in `extensions/*.py`. Delete any file and the core keeps running.
+
+---
+
+## Quick Start (30 Seconds)
+
+```bash
+git clone https://github.com/kevycheng/mini-agent-core.git
+cd mini-agent-core
+pip install -e .
+```
+
+Copy `.env.example` to `.env` and set any OpenAI-compatible endpoint (OpenAI, OpenRouter, Gemini, Ollama, vLLM, etc.):
+
+```bash
+cp .env.example .env
+# Edit .env with LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+```
+
+Run interactively or in single-shot mode:
+
+```bash
+# Interactive CLI REPL (auto-resumes latest session; use --new for a fresh one)
+mini-agent
+
+# Single-shot prompt
+mini-agent "Summarize the architecture of this repository"
+
+# Use a specific role profile
+mini-agent --agent reviewer "Review the latest git diff for bugs"
+
+# Enable Turbo mode (auto-approves routine yellow prompts, still confirms git push / recursive delete)
+mini-agent --turbo
+```
+
+Optional Playwright browser extension:
+
+```bash
+pip install -e ".[browser]"
+playwright install chromium
+```
+
+---
+
+## Repository Layout
+
+```text
+mini-agent/
+├── mini_agent.py          # Core agent loop, .env provider store, Loop Guard, steering, CLI
+├── tools.py               # Built-in tools (read/write/edit/bash/glob/grep) + guardrails
+├── compaction.py          # Two-stage context compaction + summary budget caps
+├── sessions.py            # Atomic JSONL session persistence + append-only UI transcript
+├── extensions.py          # Hook & custom tool plugin registry
+├── resources.py           # Lazy-loaded SKILL.md & prompt templates
+├── profiles.py            # JSON agent role profiles & path/tool sandboxing
+├── ui.py                  # Minimal terminal rendering & spinner
+├── extensions/            # Optional pluggable extensions (delete any without breaking core)
+│   ├── subagent.py        # Isolated sub-agent delegation
+│   ├── bg_proc.py         # Managed background process lifecycle
+│   ├── web.py             # Web search & URL fetch
+│   ├── browser.py         # Optional headless Playwright browser
+│   └── code_check.py      # Post-edit syntax/lint feedback hook
+├── agents/                # Example role profiles (coder, reviewer, secretary)
+├── skills/                # Example lazy-loaded skill (iron-triangle)
+├── prompts/               # Reusable prompt templates (/daily, /review)
+└── tests/                 # Zero-network unit & security regression tests
+```
+
+---
+
+## Writing a Custom Extension (20 Lines)
+
+Drop any `.py` file into `extensions/` implementing `register(registry)`:
+
+```python
+from extensions import ExtensionContext, ExtensionRegistry
+
+def register(registry: ExtensionRegistry) -> None:
+    def hello_tool(ctx: ExtensionContext, name: str = "world") -> str:
+        return f"Hello, {name} from {ctx.workspace_root}!"
+
+    registry.register_tool(
+        name="hello",
+        description="Return a friendly greeting.",
+        parameters={
+            "type": "object",
+            "properties": {"name": {"type": "string"}},
+            "required": [],
+        },
+        handler=hello_tool,
+    )
+```
+
+---
+
+## Running Tests
+
+```bash
+python -m unittest discover -s tests -p "test_mini_agent.py" -v
+```
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
