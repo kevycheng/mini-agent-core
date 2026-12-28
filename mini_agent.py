@@ -1345,8 +1345,8 @@ def run_agent_turn(
     turn_approved_cmds: set[str] = (
         session_approved_commands if session_approved_commands is not None else set()
     )
+    effective_ws = (workspace_root or Path.cwd()).expanduser().resolve()
     if enforce_workspace_jail:
-        effective_ws = (workspace_root or Path.cwd()).expanduser().resolve()
         write_allowed_roots = resolve_allowed_roots(effective_ws, allowed_paths)
         read_allowed_roots = resolve_allowed_roots(
             effective_ws, allowed_paths, extra_roots=extra_read_roots

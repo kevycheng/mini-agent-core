@@ -2093,6 +2093,47 @@ class TestP0SecurityHardening(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
 
+    def test_run_agent_turn_with_workspace_jail_disabled(self) -> None:
+        import types
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "note.txt"
+            target.write_text("jail off ok\n", encoding="utf-8")
+
+            class _FakeClient:
+                def __init__(self) -> None:
+                    self.calls = 0
+
+                    class _Completions:
+                        def __init__(self, outer):
+                            self.outer = outer
+
+                        def create(self, **kwargs):
+                            self.outer.calls += 1
+                            if self.outer.calls == 1:
+                                tc = types.SimpleNamespace(
+                                    id="tc_1",
+                                    function=types.SimpleNamespace(
+                                        name="read",
+                                        arguments=json.dumps({"path": str(target)}),
+                                    ),
+                                )
+                                msg = types.SimpleNamespace(content="", tool_calls=[tc])
+                            else:
+                                msg = types.SimpleNamespace(content="Read done", tool_calls=[])
+                            return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+
+                    self.chat = types.SimpleNamespace(completions=_Completions(self))
+
+            reply, _, _ = mini_agent.run_agent_turn(
+                [{"role": "user", "content": "read note"}],
+                client=_FakeClient(),
+                model="fake-model",
+                enforce_workspace_jail=False,
+                verbose=False,
+            )
+            self.assertEqual(reply, "Read done")
+
 
 if __name__ == "__main__":
     unittest.main()
