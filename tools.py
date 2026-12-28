@@ -80,6 +80,9 @@ SENSITIVE_FILENAMES: frozenset[str] = frozenset(
         "providers.json",
         ".npmrc",
         ".pypirc",
+        ".git-credentials",
+        ".netrc",
+        "_netrc",
     }
 )
 SENSITIVE_ALLOWED_NAMES: frozenset[str] = frozenset(
@@ -97,6 +100,8 @@ _SECRET_TOKEN_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"),
     re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
+    re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
 )
 _SECRET_KV_PATTERN = re.compile(
@@ -192,8 +197,23 @@ def is_high_risk_path(resolved: Path) -> bool:
         home / ".aws",
         home / ".gnupg",
         home / ".kube",
+        home / ".docker",
+        home / "Documents" / "PowerShell",
+        home / "Documents" / "WindowsPowerShell",
     ]
     if is_path_within_roots(target, cred_dirs):
+        return True
+    if target.name.lower() in {
+        ".git-credentials",
+        ".netrc",
+        "_netrc",
+        ".bashrc",
+        ".zshrc",
+        ".profile",
+        ".bash_profile",
+        "profile.ps1",
+        "microsoft.powershell_profile.ps1",
+    }:
         return True
 
     if os.name == "nt":
@@ -606,7 +626,9 @@ DEFAULT_YELLOW_COMMAND_PATTERNS: tuple[tuple[str, str], ...] = (
 # Yellow categories that are irreversible / cross-machine and must be confirmed
 # even in Turbo mode. Turbo only auto-allows the remaining categories; this keeps
 # Turbo fast without ever silently pushing to a remote or deleting a tree.
-TURBO_ASK_COMMAND_LABELS: frozenset[str] = frozenset({"git push", "recursive delete"})
+TURBO_ASK_COMMAND_LABELS: frozenset[str] = frozenset(
+    {"git push", "recursive delete", "git clean -f"}
+)
 
 
 def check_blocked_command(
@@ -699,14 +721,28 @@ def check_command_safety(
                 "and cannot run in non-interactive mode (use --turbo to allow)."
             )
         zh_desc = _YELLOW_COMMAND_LABELS_ZH.get(label, label)
+        all_labels_zh = "、".join(
+            _YELLOW_COMMAND_LABELS_ZH.get(lb, lb).split("（")[0] for lb in matched_yellow
+        )
+        type_line = (
+            f"{zh_desc}（全部命中：{all_labels_zh}）"
+            if len(matched_yellow) > 1
+            else zh_desc
+        )
         opt_once = "允許這次"
         opt_cat = f"本輪允許此類指令 ({zh_desc.split('（')[0]})"
         opt_deny = "拒絕"
         reason_line = f"用途：{reason.strip()[:160]}\n" if reason and reason.strip() else ""
+        cmd_clean = command.strip()
+        cmd_preview = (
+            cmd_clean[:1200] + f"\n... (共 {len(cmd_clean)} 字，已截斷)"
+            if len(cmd_clean) > 1200
+            else cmd_clean
+        )
         question = (
-            f"安全確認：類型：{zh_desc}\n"
+            f"安全確認：類型：{type_line}\n"
             f"{reason_line}"
-            f"指令：{command.strip()[:260]}"
+            f"指令：{cmd_preview}"
         )
         try:
             choice = (ask_user_callback(question, [opt_once, opt_cat, opt_deny]) or "").strip()
@@ -740,15 +776,19 @@ _SUBPROCESS_STRIP_ENV_EXACT: frozenset[str] = frozenset(
         "QWEN_API_KEY",
         "GITHUB_TOKEN",
         "GH_TOKEN",
+        "DATABASE_URL",
+        "REDIS_URL",
     }
 )
 _SUBPROCESS_STRIP_ENV_PREFIXES: tuple[str, ...] = (
     # P0-2 Plan A stores every provider key under this deterministic prefix;
     # none of them may ever leak into a bash/background subprocess.
     "LLM_PROVIDER_KEY_",
+    "AWS_",
 )
 _SUBPROCESS_STRIP_ENV_SUFFIXES: tuple[str, ...] = (
     "_API_KEY",
+    "_ACCESS_KEY",
     "_SECRET_KEY",
     "_SECRET",
     "_ACCESS_TOKEN",
@@ -759,6 +799,9 @@ _SUBPROCESS_STRIP_ENV_SUFFIXES: tuple[str, ...] = (
     "_PASSWD",
     "_CREDENTIALS",
     "_CREDENTIAL",
+    "_CONNECTION_STRING",
+    "_DATABASE_URL",
+    "_DSN",
 )
 
 

@@ -13,11 +13,11 @@ A minimalist, token-efficient, security-hardened local AI agent engine in Python
    - **Lazy-loaded Skills (`SKILL.md`)**: Only skill names and 1-line descriptions enter the system prompt; full instructions are read on demand.
    - **Two-Stage Context Compaction**: Stage 1 prunes stale tool outputs for free; Stage 2 summarizes older turns with hard input/output token caps and failure cooldowns.
    - **Loop Guard**: Automatically detects repeated identical tool calls (amnesia loops) and wraps up cleanly instead of burning tokens.
-3. **Security Hardened**:
-   - **Red / Yellow / Green Command Guardrails**: Dangerous commands are hard-blocked; irreversible commands (`git push`, recursive delete) require explicit confirmation even in `--turbo` mode.
+3. **Defense-in-Depth Guardrails** *(application-level safety checks, not an OS container sandbox)*:
+   - **Red / Yellow / Green Command Guardrails**: Dangerous commands are blocked; irreversible commands (`git push`, `git clean -f`, recursive delete) require explicit confirmation even in `--turbo` mode.
    - **Single Source of Truth for Secrets**: API keys live exclusively in `.env` (with atomic writes and `chmod 0600` / Windows `icacls` tightening). `providers.json` never stores plaintext keys.
-   - **Subprocess Env Stripping**: All API keys, tokens, secrets, and `LLM_PROVIDER_KEY_*` variables are stripped before spawning `bash` or background processes.
-4. **Pluggable Everything**: Every non-core capability (`subagent`, `bg_proc`, `web`, `browser`, `code_check`) lives in `extensions/*.py`. Delete any file and the core keeps running.
+   - **Subprocess Env Stripping & Secret Redaction**: Common API keys, tokens, AWS/DB credentials, and `LLM_PROVIDER_KEY_*` variables are stripped before spawning `bash` or background processes, and tool outputs redact common secret patterns.
+4. **Pluggable Everything**: Optional capabilities (`subagent`, `bg_proc`, `web`, `browser`, `code_check`) live in `examples/extensions/*.py`; copy any file into `extensions/` to enable on demand with zero core edits.
 
 ---
 

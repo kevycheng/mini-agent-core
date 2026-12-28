@@ -2134,6 +2134,60 @@ class TestP0SecurityHardening(unittest.TestCase):
             )
             self.assertEqual(reply, "Read done")
 
+    def test_p1_guardrails_env_redaction_sensitive_and_turbo_clean(self) -> None:
+        from unittest.mock import patch
+        import tools
+
+        # #4: AWS_* and DATABASE_URL stripped from subprocess env
+        with patch.dict(
+            os.environ,
+            {
+                "AWS_SECRET_ACCESS_KEY": "super-aws-secret",
+                "DATABASE_URL": "postgres://user:pass@localhost/db",
+                "MY_CUSTOM_CONNECTION_STRING": "Server=x;Password=y",
+            },
+        ):
+            env = tools._sanitized_subprocess_env()
+            self.assertNotIn("AWS_SECRET_ACCESS_KEY", env)
+            self.assertNotIn("DATABASE_URL", env)
+            self.assertNotIn("MY_CUSTOM_CONNECTION_STRING", env)
+
+        # #5: AKIA / github_pat redacted
+        redacted = tools.redact_secrets("key=AKIAIOSFODNN7EXAMPLE pat=github_pat_1234567890abcdefghij")
+        self.assertNotIn("AKIAIOSFODNN7EXAMPLE", redacted)
+        self.assertNotIn("github_pat_1234567890abcdefghij", redacted)
+
+        # #6: .git-credentials / .netrc / PowerShell profile protected + git clean -f asks in Turbo
+        self.assertTrue(tools.is_sensitive_path(Path.home() / ".git-credentials"))
+        self.assertTrue(tools.is_sensitive_path(Path.home() / ".netrc"))
+        self.assertTrue(tools.is_high_risk_path(Path.home() / ".docker" / "config.json"))
+        self.assertTrue(
+            tools.is_high_risk_path(
+                Path.home() / "Documents" / "PowerShell" / "Microsoft.PowerShell_profile.ps1"
+            )
+        )
+        self.assertIn("git clean -f", tools.TURBO_ASK_COMMAND_LABELS)
+        asked: list[str] = []
+        err = tools.check_command_safety(
+            "git clean -fd",
+            turbo_mode=True,
+            ask_user_callback=lambda q, opts: (asked.append(q), "拒絕")[1],
+        )
+        self.assertIsNotNone(err)
+        self.assertTrue(asked)
+
+        # #7: Safe mode prompt shows >260 chars and all matched categories
+        long_cmd = "rm -rf tmp_dir && " + ("echo padding_text && " * 20) + "git push origin main"
+        seen_q: list[str] = []
+        tools.check_command_safety(
+            long_cmd,
+            turbo_mode=False,
+            ask_user_callback=lambda q, opts: (seen_q.append(q), "拒絕")[1],
+        )
+        self.assertTrue(seen_q)
+        self.assertIn("git push origin main", seen_q[0])
+        self.assertIn("全部命中", seen_q[0])
+
 
 if __name__ == "__main__":
     unittest.main()
