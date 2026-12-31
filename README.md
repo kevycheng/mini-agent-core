@@ -83,8 +83,18 @@ mini-agent/
 │   ├── agents/            # Optional sandbox profile templates (coder, reviewer, secretary)
 │   └── skills/            # Optional lazy-loaded skill templates (iron-triangle, requires subagent.py)
 ├── prompts/               # Reusable prompt templates (/daily, /review)
+├── docs/
+│   └── BUILDING_AN_AGENT.md  # Step-by-step SOP & starter template for building new agents
 └── tests/                 # Zero-network unit & security regression tests
 ```
+
+---
+
+## Building Your Own Agent (SOP)
+
+Want to build a brand-new domain agent (e.g., expense tracker, contract reviewer, travel planner, or custom web/chat app) on top of `mini-agent-core` **without forking the core**?
+
+Read **[docs/BUILDING_AN_AGENT.md](docs/BUILDING_AN_AGENT.md)** for the 5-step starter SOP, a runnable 30-line example (disabling built-in coding tools via `allowed_tools` and plugging in custom tools), and a copy-paste project kickoff prompt.
 
 ---
 
